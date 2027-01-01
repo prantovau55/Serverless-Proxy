@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NOVA BOT</title>
+  <style>
+    :root {
+      --bg-dark: #090204;
+      --bg-maroon: #1f050b;
+      --panel-bg: rgba(24, 6, 11, 0.88);
+      --border-red: rgba(255, 42, 85, 0.35);
+      --accent-red: #ff2a55;
+      --accent-glow: rgba(255, 42, 85, 0.55);
+      --card-bg: linear-gradient(135deg, rgba(28, 8, 14, 0.92), rgba(14, 4, 8, 0.95));
+      --win-color: #00e676;
+      --text-main: #f8f2f4;
+      --text-muted: #b0949a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%; width: 100%;
+      background: radial-gradient(circle at top center, var(--bg-maroon) 0%, var(--bg-dark) 75%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    #particleCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+    .app-shell {
+      position: relative; z-index: 1; max-width: 480px; height: 100dvh; margin: 0 auto;
+      display: flex; flex-direction: column; background: rgba(10, 2, 5, 0.45);
+      border-left: 1px solid rgba(255, 42, 85, 0.14); border-right: 1px solid rgba(255, 42, 85, 0.14);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
+    }
+
+    .header {
+      flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; background: linear-gradient(180deg, rgba(35, 6, 14, 0.95), rgba(18, 4, 8, 0.88));
+      border-bottom: 1px solid var(--border-red); backdrop-filter: blur(10px);
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; }
+
+    .logo-circle {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ff4d73, #7a001e);
+      border: 2px solid #ff6b8b; display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 16px; color: #fff;
+    }
+
+    .brand-text h1 { font-size: 17px; font-weight: 900; letter-spacing: 1.8px; color: #fff; }
+    .brand-text span { display: inline-block; font-size: 10px; color: #ff8aa3; letter-spacing: 0.8px; font-weight: 600; }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+
+    .icon-btn {
+      height: 34px; padding: 0 10px; border-radius: 17px; border: 1px solid var(--border-red);
+      background: rgba(255, 42, 85, 0.12); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+
+    .icon-btn.playing {
+      border-color: var(--win-color); background: rgba(0, 230, 118, 0.18); color: var(--win-color);
+    }
+
+    .close-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border-red);
+      background: rgba(255, 42, 85, 0.12); color: #fff; font-size: 16px; cursor: pointer;
+    }
+
+    .main-content { flex: 1; overflow-y: auto; padding: 14px 14px 86px; scroll-behavior: smooth; }
+    .tab-view { display: none; animation: fadeSlide 0.28s ease; }
+    .tab-view.active { display: block; }
+
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .glass-card {
+      background: var(--panel-bg); border: 1px solid var(--border-red); border-radius: 16px;
+      padding: 16px; margin-bottom: 14px; backdrop-filter: blur(8px);
+    }
+
+    .section-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+    .section-title { font-size: 13px; font-weight: 800; letter-spacing: 1.1px; text-transform: uppercase; color: #ffd6df; }
+
+    .live-pill {
+      font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 20px;
+      background: rgba(0, 230, 118, 0.14); border: 1px solid rgba(0, 230, 118, 0.4);
+      color: var(--win-color); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--win-color); animation: blink 1s infinite; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+    .predict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .stat-box { background: rgba(12, 3, 6, 0.75); border: 1px solid rgba(255, 42, 85, 0.25); border-radius: 12px; padding: 12px; text-align: center; }
+    .stat-label { font-size: 10px; color: var(--text-muted); letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 5px; }
+    .stat-value { font-size: 17px; font-weight: 900; color: #fff; }
+
+    .prediction-hero {
+      text-align: center; padding: 20px 14px;
+      background: linear-gradient(145deg, rgba(48, 8, 18, 0.92), rgba(16, 3, 7, 0.96));
+      border: 1px solid rgba(255, 42, 85, 0.55); border-radius: 18px; margin-bottom: 14px;
+    }
+
+    .pred-period { font-size: 12px; color: #ff9eb2; font-weight: 700; letter-spacing: 1px; }
+    .pred-signal { font-size: 46px; font-weight: 900; letter-spacing: 3px; margin: 8px 0; text-decoration: none; display: inline-block; }
+    .pred-big { color: #00e676; }
+    .pred-small { color: #ff476c; }
+
+    .pred-num-circle {
+      width: 54px; height: 54px; margin: 8px auto 4px; border-radius: 50%; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; border: 2px solid rgba(255,255,255,0.6);
+    }
+
+    .secondary-btn {
+      padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-red);
+      background: rgba(255, 42, 85, 0.15); color: #ffd0da; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+
+    .history-list { display: flex; flex-direction: column; gap: 10px; }
+    .history-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border-radius: 15px; border: 1px solid var(--border-red); background: var(--card-bg);
+    }
+
+    .card-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .num-circle {
+      flex-shrink: 0; width: 46px; height: 46px; border-radius: 50%; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; border: 2px solid rgba(255, 255, 255, 0.55);
+      background: radial-gradient(circle at 30% 30%, #ff4d73, #7a001e);
+    }
+
+    .pred-num-circle img, .num-circle img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+
+    .card-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .period-text { font-size: 13px; font-weight: 800; color: #fff; }
+    .pred-row { font-size: 11px; font-weight: 700; color: #d7c7ca; }
+    .pred-row a { color: #fff; text-decoration: underline; }
+    .result-text { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+
+    .card-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+    .time-text { font-size: 11px; color: #ffd6df; font-weight: 700; }
+
+    .risk-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255, 42, 85, 0.14); font-size: 12px; }
+    .risk-item:last-child { border-bottom: none; }
+
+    .game-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .game-card { background: rgba(22, 5, 10, 0.85); border: 1px solid var(--border-red); border-radius: 14px; padding: 14px 10px; text-align: center; cursor: pointer; }
+    .game-card.selected { border-color: var(--win-color); box-shadow: 0 0 14px rgba(0, 230, 118, 0.25); }
+    .game-icon { font-size: 24px; margin-bottom: 6px; }
+    .game-name { font-size: 12px; font-weight: 800; color: #fff; }
+    .game-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+
+    .action-btn {
+      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid rgba(255, 138, 163, 0.65);
+      background: linear-gradient(135deg, #2b0a14, #5c0c22); color: #fff; font-size: 12px; font-weight: 800;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+
+    .about-text { font-size: 12.5px; line-height: 1.6; color: #dfd0d3; margin-bottom: 10px; word-break: break-word; }
+    .link-box { display: block; padding: 10px 12px; border-radius: 10px; background: rgba(12, 3, 6, 0.85); border: 1px solid rgba(255, 42, 85, 0.35); color: #ff9eb2; font-size: 11px; text-decoration: none; word-break: break-all; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; height: 66px;
+      background: linear-gradient(180deg, rgba(22, 4, 9, 0.96), rgba(10, 2, 4, 0.99)); border-top: 1px solid var(--border-red);
+      display: grid; grid-template-columns: repeat(5, 1fr); z-index: 20;
+    }
+    .nav-item { background: none; border: none; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; position: relative; }
+    .nav-icon { font-size: 18px; line-height: 1; }
+    .nav-label { font-size: 10px; font-weight: 700; }
+    .nav-item.active { color: #fff; }
+    .nav-item.active .nav-icon { color: var(--accent-red); }
+    .nav-item.active::after { content: ""; position: absolute; top: 0; width: 34px; height: 3px; background: var(--accent-red); }
+
+    .closed-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(8, 2, 4, 0.96); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center; }
+    .closed-overlay.show { display: flex; }
+
+    .toast {
+      position: fixed; top: 76px; left: 50%; transform: translateX(-50%); background: rgba(25, 6, 11, 0.95);
+      border: 1px solid var(--border-red); color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 700;
+      z-index: 40; opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="particleCanvas"></canvas>
+  <audio id="loopAudio" src="./song.mp3" loop preload="auto" playsinline></audio>
+
+  <div class="app-shell" id="appShell">
+    <header class="header">
+      <div class="brand">
+        <div class="logo-circle">N</div>
+        <div class="brand-text">
+          <h1>NOVA BOT</h1>
+          <span id="activeGameLabel">WINGO 30S · TRACKER</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="audioToggleBtn" title="Loop Music">&#9835; LOOP</button>
+        <button class="close-btn" id="closeBtn" title="Close Panel">&#10005;</button>
+      </div>
+    </header>
+
+    <main class="main-content" id="mainContent">
+      <section class="tab-view active" id="tab-predict">
+        <div class="prediction-hero">
+          <div class="section-title-row" style="margin-bottom:8px;">
+            <span class="pred-period" id="livePeriodText">#--------</span>
+            <span class="live-pill" id="syncPill"><span class="live-dot"></span> VERCEL</span>
+          </div>
+          <div class="stat-label">LATEST LIVE RESULT</div>
+          <a class="pred-signal pred-big" id="liveResultLabel" href="https://hgnice.bet/#/register?invitationCode=34745297889" target="_blank" rel="noopener noreferrer">BIG</a>
+          <a class="pred-num-circle" id="liveNumberCircle" href="https://hgnice.bet/#/register?invitationCode=34745297889" target="_blank" rel="noopener noreferrer" style="background:#00994d;"></a>
+          <div class="predict-grid">
+            <div class="stat-box">
+              <div class="stat-label">COUNTDOWN</div>
+              <div class="stat-value" id="countdownTimer" style="color:#ff5c7d;">30s</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">STREAK</div>
+              <div class="stat-value" id="streakStat" style="color:#00e676;">0x</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="section-title-row">
+            <span class="section-title">LAST 10 RATIO</span>
+            <span class="live-pill" id="ratioPill">0B / 0S</span>
+          </div>
+          <div class="history-list" id="recentHistoryList"></div>
+          <button class="secondary-btn" id="viewAllHistoryBtn" style="margin-top:12px; width:100%;">VIEW ALL HISTORY</button>
+        </div>
+      </section>
+
+      <section class="tab-view" id="tab-history">
+        <div class="glass-card">
+          <div class="section-title-row">
+            <span class="section-title">LIVE DRAW HISTORY</span>
+            <button class="secondary-btn" id="refreshHistoryBtn">SYNC</button>
+          </div>
+          <div class="history-list" id="fullHistoryList"></div>
+        </div>
+      </section>
+
+      <section class="tab-view" id="tab-risk">
+        <div class="glass-card">
+          <div class="section-title-row"><span class="section-title">RISK MANAGEMENT</span><span class="live-pill">SAFE MODE</span></div>
+          <div class="risk-item"><span>Base Capital</span><strong>$100.00</strong></div>
+          <div class="risk-item"><span>Recommended Step 1 (1%)</span><strong style="color:#00e676;">$1.00</strong></div>
+          <div class="risk-item"><span>Recommended Step 2 (2%)</span><strong style="color:#00e676;">$2.00</strong></div>
+          <div class="risk-item"><span>Recommended Step 3 (4%)</span><strong style="color:#ffb74d;">$4.00</strong></div>
+          <div class="risk-item"><span>Max Stop-Loss Limit</span><strong style="color:#ff476c;">$15.00 (15%)</strong></div>
+          <div class="risk-item"><span>Daily Profit Target</span><strong style="color:#00e676;">$20.00 (20%)</strong></div>
+        </div>
+      </section>
+
+      <section class="tab-view" id="tab-games">
+        <div class="glass-card">
+          <div class="section-title-row"><span class="section-title">SELECT GAME MODE</span></div>
+          <div class="game-grid" id="gameGrid">
+            <div class="game-card selected" data-game="WINGO 30S" data-interval="30" data-endpoint="WinGo_30S">
+              <div class="game-icon">&#9889;</div><div class="game-name">WinGo 30S</div><div class="game-sub">Fast Mode</div>
+            </div>
+            <div class="game-card" data-game="WINGO 1M" data-interval="60" data-endpoint="WinGo_1M">
+              <div class="game-icon">&#127922;</div><div class="game-name">WinGo 1M</div><div class="game-sub">Standard</div>
+            </div>
+            <div class="game-card" data-game="WINGO 3M" data-interval="180" data-endpoint="WinGo_3M">
+              <div class="game-icon">&#128293;</div><div class="game-name">WinGo 3M</div><div class="game-sub">Steady</div>
+            </div>
+            <div class="game-card" data-game="K3 LOTRE" data-interval="60" data-endpoint="WinGo_1M">
+              <div class="game-icon">&#127919;</div><div class="game-name">K3 Lotre</div><div class="game-sub">Dice Mode</div>
+            </div>
+          </div>
+          <a class="action-btn" id="gamesConnectBtn" href="https://hgnice.bet/#/register?invitationCode=34745297889" target="_blank" rel="noopener noreferrer" style="margin-top:14px;">
+            CONNECT &amp; REGISTER (WINGO 30S)
+          </a>
+        </div>
+      </section>
+
+      <section class="tab-view" id="tab-about">
+        <div class="glass-card" style="text-align:center;">
+          <div class="logo-circle" style="width:62px; height:62px; font-size:26px; margin:0 auto 12px;">N</div>
+          <h2 style="font-size:20px; letter-spacing:2px; margin-bottom:4px;">NOVA BOT</h2>
+          <span style="font-size:11px; color:#ff8aa3;">VERSION 4.0 · VERCEL TRACKER</span>
+        </div>
+        <div class="glass-card">
+          <div class="section-title" style="margin-bottom:8px;">LOOP MUSIC SOURCE</div>
+          <p class="about-text" id="audioStatusText">External: ./song.mp3 (Loop Enabled)</p>
+          <input type="file" id="audioFileInput" accept="audio/*" style="display:none;" />
+          <button class="action-btn" id="pickAudioBtn" type="button" style="margin-bottom:12px;">PICK AUDIO FILE</button>
+          <div class="section-title" style="margin-bottom:8px;">CONNECTED PLATFORM</div>
+          <a class="link-box" id="aboutConnectLink" href="https://hgnice.bet/#/register?invitationCode=34745297889" target="_blank" rel="noopener noreferrer">
+            https://hgnice.bet/#/register?invitationCode=34745297889
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Bottom Navigation">
+      <button class="nav-item active" data-tab="predict"><span class="nav-icon">&#9889;</span><span class="nav-label">Stats</span></button>
+      <button class="nav-item" data-tab="history"><span class="nav-icon">&#128220;</span><span class="nav-label">History</span></button>
+      <button class="nav-item" data-tab="risk"><span class="nav-icon">&#128737;</span><span class="nav-label">Risk</span></button>
+      <button class="nav-item" data-tab="games"><span class="nav-icon">&#127918;</span><span class="nav-label">Games</span></button>
+      <button class="nav-item" data-tab="about"><span class="nav-icon">&#8505;</span><span class="nav-label">About</span></button>
+    </nav>
+  </div>
+
+  <div class="closed-overlay" id="closedOverlay">
+    <div class="logo-circle" style="width:68px; height:68px; font-size:28px;">N</div>
+    <h2 style="letter-spacing:2px;">NOVA BOT PAUSED</h2>
+    <button class="action-btn" id="reopenBtn" style="max-width:220px;">REOPEN NOVA BOT</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const HGNICE_BASE_REGISTER_URL = "https://hgnice.bet/#/register";
+    const HGNICE_INVITATION_CODE = "34745297889";
+
+    let activeGame = "WINGO 30S";
+    let activeEndpoint = "WinGo_30S";
+    let periodIntervalSec = 30;
+    let drawsData = [];
+    let latestPeriodId = "--------";
+    let latestNumber = 7;
+    let latestType = "BIG";
+    let syncSource = "VERCEL";
+    let currentObjectUrl = null;
+
+    // External loop audio player
+    const loopAudio = document.getElementById("loopAudio");
+    const audioToggleBtn = document.getElementById("audioToggleBtn");
+    const audioFileInput = document.getElementById("audioFileInput");
+    const audioStatusText = document.getElementById("audioStatusText");
+    loopAudio.loop = true;
+
+    function updateAudioBtnUI() {
+      const playing = !loopAudio.paused;
+      audioToggleBtn.classList.toggle("playing", playing);
+      audioToggleBtn.innerHTML = playing ? "&#9835; ON" : "&#9835; LOOP";
+    }
+
+    async function toggleLoopAudio() {
+      try {
+        if (loopAudio.paused) {
+          await loopAudio.play();
+          showToast("Loop Music ON");
+        } else {
+          loopAudio.pause();
+          showToast("Loop Music OFF");
+        }
+      } catch (_) {
+        showToast("./song.mp3 লোড হয়নি — About থেকে ফাইল দিন");
+      }
+      updateAudioBtnUI();
+    }
+
+    audioToggleBtn.addEventListener("click", toggleLoopAudio);
+    loopAudio.addEventListener("play", updateAudioBtnUI);
+    loopAudio.addEventListener("pause", updateAudioBtnUI);
+    loopAudio.addEventListener("error", () => {
+      audioStatusText.textContent = "Missing/blocked: ./song.mp3 (Use PICK AUDIO FILE)";
+      updateAudioBtnUI();
+    });
+
+    document.getElementById("pickAudioBtn").addEventListener("click", () => audioFileInput.click());
+    audioFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = URL.createObjectURL(file);
+      loopAudio.src = currentObjectUrl;
+      loopAudio.loop = true;
+      audioStatusText.textContent = `Loaded: ${file.name} (Loop Enabled)`;
+      try { await loopAudio.play(); showToast(`Playing ${file.name}`); } catch (_) { showToast("Tap LOOP to play"); }
+      updateAudioBtnUI();
+    });
+
+    function getCacheKey() { return `nova_bot_draws_${activeEndpoint}_v4`; }
+    function loadCache() { return JSON.parse(localStorage.getItem(getCacheKey()) || "[]"); }
+    function saveCache(list) { localStorage.setItem(getCacheKey(), JSON.stringify(list.slice(0, 50))); }
+
+    function buildConnectedUrl(extra = {}) {
+      const url = new URL(HGNICE_BASE_REGISTER_URL);
+      url.searchParams.set("invitationCode", HGNICE_INVITATION_CODE);
+      if (extra.game) url.searchParams.set("game", extra.game);
+      if (extra.period) url.searchParams.set("period", extra.period);
+      return url.toString();
+    }
+
+    function syncPlatformLinks() {
+      const syncedUrl = buildConnectedUrl({ game: activeGame, period: latestPeriodId });
+      document.getElementById("liveResultLabel").href = syncedUrl;
+      document.getElementById("liveNumberCircle").href = syncedUrl;
+      document.getElementById("gamesConnectBtn").href = syncedUrl;
+      document.getElementById("gamesConnectBtn").textContent = `CONNECT & REGISTER (${activeGame})`;
+      document.getElementById("aboutConnectLink").href = syncedUrl;
+      document.getElementById("aboutConnectLink").textContent = syncedUrl;
+    }
+
+    // Particles
+    const canvas = document.getElementById("particleCanvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    class Particle {
+      constructor() { this.reset(); }
+      reset() {
+        this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height;
+        this.r = Math.random() * 2.2 + 0.6; this.vx = (Math.random() - 0.5) * 0.45;
+        this.vy = -Math.random() * 0.65 - 0.15; this.alpha = Math.random() * 0.6 + 0.2;
+      }
+      update() {
+        this.x += this.vx; this.y += this.vy;
+        if (this.y < -10 || this.x < -10 || this.x > canvas.width + 10) { this.reset(); this.y = canvas.height + 10; }
+      }
+      draw() {
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 42, 85, ${this.alpha})`; ctx.fill();
+      }
+    }
+    for (let i = 0; i < 42; i++) particles.push(new Particle());
+    (function anim() { ctx.clearRect(0, 0, canvas.width, canvas.height); particles.forEach(p => { p.update(); p.draw(); }); requestAnimationFrame(anim); })();
+
+    const NUMBER_IMAGES = {
+      0: "images/num-0.png", 1: "images/num-1.png", 2: "images/num-2.png", 3: "images/num-3.png", 4: "images/num-4.png",
+      5: "images/num-5.png", 6: "images/num-6.png", 7: "images/num-7.png", 8: "images/num-8.png", 9: "images/num-9.png"
+    };
+    function renderNumberPic(num, altText = "Draw number") {
+      const n = Number(num) || 0;
+      const src = NUMBER_IMAGES[n] || "";
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="32" fill="#1f050b"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-size="30" font-family="sans-serif" font-weight="900">${n}</text></svg>`;
+      const fallback = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+      return `<img src="${src || fallback}" alt="${altText} ${n}" onerror="this.onerror=null;this.src='${fallback}';" />`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function formatTime(date = new Date()) {
+      return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+    }
+
+    function updateCountdown() {
+      const now = new Date();
+      const secOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      const remain = periodIntervalSec - (secOfDay % periodIntervalSec);
+      document.getElementById("countdownTimer").textContent = `${String(remain).padStart(2, "0")}s`;
+      document.getElementById("livePeriodText").textContent = `#${latestPeriodId} · ${formatTime(now)}`;
+      document.getElementById("syncPill").innerHTML = `<span class="live-dot"></span> ${syncSource}`;
+    }
+
+    function renderStatsAndHistory() {
+      const last10 = drawsData.slice(0, 10);
+      const bigCount = last10.filter(x => Number(x.number) >= 5).length;
+      const smallCount = last10.length - bigCount;
+      document.getElementById("ratioPill").textContent = `${bigCount}B / ${smallCount}S`;
+
+      let streak = 0;
+      if (drawsData.length) {
+        const firstType = Number(drawsData[0].number) >= 5 ? "BIG" : "SMALL";
+        for (const row of drawsData) {
+          const t = Number(row.number) >= 5 ? "BIG" : "SMALL";
+          if (t === firstType) streak++;
+          else break;
+        }
+      }
+      document.getElementById("streakStat").textContent = `${streak}x`;
+
+      if (drawsData.length) {
+        const top = drawsData[0];
+        latestPeriodId = String(top.issueNumber);
+        latestNumber = Number(top.number);
+        latestType = latestNumber >= 5 ? "BIG" : "SMALL";
+      }
+
+      const labelEl = document.getElementById("liveResultLabel");
+      labelEl.textContent = latestType;
+      labelEl.className = "pred-signal " + (latestType === "BIG" ? "pred-big" : "pred-small");
+
+      const circleEl = document.getElementById("liveNumberCircle");
+      circleEl.innerHTML = renderNumberPic(latestNumber, "Latest");
+      circleEl.style.background = latestType === "BIG"
+        ? "radial-gradient(circle at 30% 30%, #00e676, #007038)"
+        : "radial-gradient(circle at 30% 30%, #ff476c, #8c0020)";
+
+      const cardHTML = (row) => {
+        const n = Number(row.number);
+        const type = n >= 5 ? "BIG" : "SMALL";
+        const url = buildConnectedUrl({ game: activeGame, period: row.issueNumber });
+        return `
+          <div class="history-card">
+            <div class="card-left">
+              <a class="num-circle" href="${url}" target="_blank" rel="noopener noreferrer">${renderNumberPic(n, "Draw")}</a>
+              <div class="card-info">
+                <div class="period-text">#${row.issueNumber}</div>
+                <div class="pred-row">TYPE: <a href="${url}" target="_blank" rel="noopener noreferrer">${type}</a></div>
+                <div class="result-text">NUMBER ${n}</div>
+              </div>
+            </div>
+            <div class="card-right">
+              <div class="time-text">${type}</div>
+            </div>
+          </div>
+        `;
+      };
+
+      const empty = `<p style="text-align:center; font-size:12px; color:#b0949a; padding:18px 0;">লাইভ ডেটা লোড হচ্ছে...</p>`;
+      document.getElementById("recentHistoryList").innerHTML = drawsData.length ? drawsData.slice(0, 4).map(cardHTML).join("") : empty;
+      document.getElementById("fullHistoryList").innerHTML = drawsData.length ? drawsData.slice(0, 30).map(cardHTML).join("") : empty;
+      syncPlatformLinks();
+    }
+
+    async function syncFromVercelProxy() {
+      try {
+        const url = `/api/history?mode=${encodeURIComponent(activeEndpoint)}&ts=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        const json = await res.json();
+        const list = json?.data?.list;
+        if (Array.isArray(list) && list.length) {
+          drawsData = list;
+          saveCache(list);
+          syncSource = "VERCEL";
+          renderStatsAndHistory();
+          return;
+        }
+      } catch (_) {}
+
+      const cached = loadCache();
+      if (cached.length) {
+        drawsData = cached;
+        syncSource = "CACHE";
+        renderStatsAndHistory();
+      } else {
+        syncSource = "OFFLINE";
+      }
+    }
+
+    // Navigation & Controls
+    const navItems = document.querySelectorAll(".nav-item");
+    const tabViews = document.querySelectorAll(".tab-view");
+    function switchTab(tabName) {
+      navItems.forEach(btn => btn.classList.toggle("active", btn.dataset.tab === tabName));
+      tabViews.forEach(view => view.classList.toggle("active", view.id === `tab-${tabName}`));
+      document.getElementById("mainContent").scrollTop = 0;
+    }
+    navItems.forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.getElementById("viewAllHistoryBtn").addEventListener("click", () => switchTab("history"));
+    document.getElementById("refreshHistoryBtn").addEventListener("click", () => { syncFromVercelProxy(); showToast("Syncing..."); });
+    document.getElementById("closeBtn").addEventListener("click", () => document.getElementById("closedOverlay").classList.add("show"));
+    document.getElementById("reopenBtn").addEventListener("click", () => document.getElementById("closedOverlay").classList.remove("show"));
+
+    document.querySelectorAll(".game-card").forEach(card => {
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".game-card").forEach(c => c.classList.remove("selected"));
+        card.classList.add("selected");
+        activeGame = card.dataset.game;
+        activeEndpoint = card.dataset.endpoint || "WinGo_30S";
+        periodIntervalSec = Number(card.dataset.interval) || 30;
+        document.getElementById("activeGameLabel").textContent = `${activeGame} · TRACKER`;
+        drawsData = loadCache();
+        renderStatsAndHistory();
+        syncFromVercelProxy();
+        showToast(`Switched to ${activeGame}`);
+      });
+    });
+
+    // Init
+    updateAudioBtnUI();
+    drawsData = loadCache();
+    renderStatsAndHistory();
+    updateCountdown();
+    syncFromVercelProxy();
+    setInterval(updateCountdown, 1000);
+    setInterval(syncFromVercelProxy, 5000);
+  </script>
+</body>
+</html>
